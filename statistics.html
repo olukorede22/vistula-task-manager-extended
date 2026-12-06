@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Statistics</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Task Statistics</h1>
+    <p>Implemented by student ID: <span id="statistics-student-id">74363</span></p>
+    <nav><a href="index.html">Back to Task Manager</a></nav>
+  </header>
+
+  <main>
+    <p id="status-message" role="status"></p>
+
+    <section class="card">
+      <button type="button" id="refresh-statistics">Refresh Statistics</button>
+      <ul>
+        <li>Total number of tasks: <strong id="stat-total">-</strong></li>
+        <li>Completed tasks: <strong id="stat-completed">-</strong></li>
+        <li>Incomplete tasks: <strong id="stat-incomplete">-</strong></li>
+        <li>Percentage completed: <strong id="stat-percentage">-</strong></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>Tasks in each category</h2>
+      <ul id="stat-categories"></ul>
+    </section>
+  </main>
+
+  <script>
+    // Statistics are calculated from live Supabase data (nothing is hardcoded)
+    async function loadStatistics() {
+      const status = document.getElementById('status-message');
+      status.textContent = 'Loading statistics...';
+      status.className = '';
+      try {
+        const config = await (await fetch('config.json')).json();
+        const headers = { apikey: config.supabasePublishableKey };
+        const base = `${config.supabaseUrl}/rest/v1`;
+
+        // GET /tasks and GET /categories through the Supabase REST API
+        const [tasksRes, catsRes] = await Promise.all([
+          fetch(`${base}/tasks?select=id,completed,category_id`, { headers }),
+          fetch(`${base}/categories?select=*&order=id`, { headers })
+        ]);
+        if (!tasksRes.ok || !catsRes.ok) throw new Error('REST API request failed');
+        const tasks = await tasksRes.json();
+        const categories = await catsRes.json();
+
+        const total = tasks.length;
+        const completed = tasks.filter(t => t.completed).length;
+        const incomplete = total - completed;
+        const percentage = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+        document.getElementById('stat-total').textContent = total;
+        document.getElementById('stat-completed').textContent = completed;
+        document.getElementById('stat-incomplete').textContent = incomplete;
+        document.getElementById('stat-percentage').textContent = percentage + '%';
+
+        const list = document.getElementById('stat-categories');
+        list.innerHTML = '';
+        categories.forEach(c => {
+          const count = tasks.filter(t => t.category_id === c.id).length;
+          const li = document.createElement('li');
+          li.textContent = `${c.name}: ${count}`;
+          list.appendChild(li);
+        });
+        const none = tasks.filter(t => t.category_id === null).length;
+        if (none > 0) {
+          const li = document.createElement('li');
+          li.textContent = `No category: ${none}`;
+          list.appendChild(li);
+        }
+
+        status.textContent = 'Statistics updated.';
+        status.className = 'ok';
+      } catch (err) {
+        status.textContent = 'Could not load statistics: ' + err.message;
+        status.className = 'error';
+      }
+    }
+
+    document.getElementById('refresh-statistics').addEventListener('click', loadStatistics);
+    loadStatistics();
+  </script>
+</body>
+</html>
