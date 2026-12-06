@@ -27,7 +27,7 @@
     </section>
 
     <section class="card">
-      <h2>Tasks in each category</h2>
+      <h2>Tasks in each category (with completed count)</h2>
       <ul id="stat-categories"></ul>
     </section>
   </main>
@@ -65,9 +65,10 @@
         const list = document.getElementById('stat-categories');
         list.innerHTML = '';
         categories.forEach(c => {
-          const count = tasks.filter(t => t.category_id === c.id).length;
+          const inCategory = tasks.filter(t => t.category_id === c.id);
+          const done = inCategory.filter(t => t.completed).length;
           const li = document.createElement('li');
-          li.textContent = `${c.name}: ${count}`;
+          li.textContent = `${c.name}: ${inCategory.length} (${done} completed)`;
           list.appendChild(li);
         });
         const none = tasks.filter(t => t.category_id === null).length;
